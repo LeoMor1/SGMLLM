@@ -245,4 +245,4 @@ L'interface entre chaque module est un contrat JSON (événement → état → d
 - Le LLM est réservé aux tâches de langage (rédiger une intervention contextuelle) ; la perception reste déterministe et auditable : compromis coût/latence/précision, position assumée.
 - Aucune directive n'est bloquante : latence narrative nulle par construction, mesurable en plus.
 - Le module ignore tout du jeu lui-même : il ne voit que des tours et des scores, il se greffe donc sur n'importe quelle pile MJ IA comme sur un MJ humain.
-- Le `cooldown` et la précision priment sur le rappel : la métrique opérationnelle est le taux de fausses alertes par heure de jeu.# SGMLLM
+- Le `cooldown` et la précision priment sur le rappel : la métrique opérationnelle est le taux de fausses alertes par heure de jeu.

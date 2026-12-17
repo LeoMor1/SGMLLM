@@ -1,12 +1,8 @@
-import pandas as pd
+from signals import load_events, run_episode
+from diagnostic import diagnose
 
-df = pd.read_csv("cc3/data/cr_turns.csv")
-
-print(df.info())
-
-print(df[df["turn_index"] == 0]["text"]) 
-print(df["campaign"].unique())
-
-
-first = df.sort_values("turn_index").groupby("role").head(1)
-
+df = load_events("data/cr_turns.csv")
+ep = df[(df["campaign"] == 2) & (df["ep_num"] == 65)]
+sig = run_episode(ep, window=75)
+last = sig[sig["turn_index"] == sig["turn_index"].max()]
+print(diagnose(last).to_string(index=False))

@@ -25,6 +25,17 @@ import pandas as pd
 # Joueurs de la table (le module ne connaît que le jeu, pas les invités).
 DEFAULT_PLAYERS = ["LAURA", "SAM", "TRAVIS", "MARISHA", "TALIESIN", "LIAM", "ASHLEY"]
 
+# Personnage joué par chaque joueur selon la campagne : dans les transcriptions,
+# on s'adresse aux autres par nom de personnage, pas par prénom.
+CHARACTERS = {
+    1: {"LAURA": ["VEX"], "SAM": ["SCANLAN"], "TRAVIS": ["GROG"],
+        "MARISHA": ["KEYLETH"], "TALIESIN": ["PERCY"], "LIAM": ["VAX"], "ASHLEY": ["PIKE"]},
+    2: {"LAURA": ["JESTER"], "LIAM": ["CALEB"], "SAM": ["NOTT"],
+        "ASHLEY": ["YASHA"], "TRAVIS": ["FJORD"], "MARISHA": ["BEAU"], "TALIESIN": ["CADUCEUS"]},
+    3: {"LAURA": ["IMOGEN"], "SAM": ["FCG"], "TRAVIS": ["BERTRAND"],
+        "MARISHA": ["FEARNE"], "TALIESIN": ["ASHTON"], "LIAM": ["ORYM"], "ASHLEY": ["LAUDNA"]},
+}
+
 SIGNALS = ["talk_share", "silence", "last_solicited_by_gm", "pp_interaction"]
 
 
@@ -56,16 +67,27 @@ class SignalExtractor:
 
     window: int = 75
     players: list[str] = field(default_factory=lambda: list(DEFAULT_PLAYERS))
+    aliases: dict[str, list[str]] = field(default_factory=dict)  # joueur -> noms de perso
 
     def __post_init__(self):
         self._buf: deque[dict] = deque(maxlen=self.window)
         self._tick: int = -1
         self._episode: tuple | None = None
+        self._prev: dict | None = None
         # Dernier tour où le joueur a parlé / où le MJ l'a adressé (cumulatif).
         self._last_turn: dict[str, int] = {}
         self._last_gm_solicit: dict[str, int] = {}
-        names = "|".join(re.escape(p) for p in self.players)
-        self._name_re = re.compile(rf"\b({names})\b", re.IGNORECASE)
+        # Jetons identifiant chaque joueur : prénom + noms de personnage.
+        self._tokens = {p: [p] + list(self.aliases.get(p, [])) for p in self.players}
+        self._token_to_player = {t.upper(): p for p, ts in self._tokens.items() for t in ts}
+        all_tokens = [t for ts in self._tokens.values() for t in ts]
+        self._name_re = re.compile(rf"\b({'|'.join(re.escape(t) for t in all_tokens)})\b", re.IGNORECASE)
+        # Regex "interpelle un autre joueur" par joueur.
+        self._pp_re = {
+            p: re.compile(rf"\b({'|'.join(re.escape(t) for q in self.players if q != p for t in self._tokens[q])})\b",
+                          re.IGNORECASE)
+            for p in self.players
+        }
 
     def push(self, event: dict) -> None:
         """Un tick du bus. Reset la fenêtre si on change d'épisode."""
@@ -76,15 +98,21 @@ class SignalExtractor:
             self._last_turn.clear()
             self._last_gm_solicit.clear()
             self._tick = -1
+            self._prev = None
         self._tick = event["turn_index"]
         self._buf.append(event)
         if event["role"] == "player" and event["speaker"] in self.players:
             self._last_turn[event["speaker"]] = event["turn_index"]
+            # Paire adjacente : le MJ s'adresse à qui parle juste après lui.
+            if self._prev is not None and self._prev["role"] == "GM":
+                self._last_gm_solicit[event["speaker"]] = self._prev["turn_index"]
         elif event["role"] == "GM":
-            mentioned = {m.upper() for m in self._name_re.findall(event["text"])}
-            for p in mentioned:
-                if p in self.players:
+            # Bonus : le MJ nomme explicitement le joueur (prénom ou perso).
+            for tok in self._name_re.findall(event["text"]):
+                p = self._token_to_player.get(tok.upper())
+                if p is not None:
                     self._last_gm_solicit[p] = event["turn_index"]
+        self._prev = event
 
     def snapshot(self) -> dict[str, dict[str, float]]:
         """Signaux de base, par joueur, sur la fenêtre courante."""
@@ -94,12 +122,8 @@ class SignalExtractor:
         for p in self.players:
             turns = [e for e in buf if e["speaker"] == p]
             words = sum(e["word_count"] for e in turns)
-            # Tours du joueur qui interpellent un autre joueur.
-            others = [q for q in self.players if q != p]
-            others_re = re.compile(
-                rf"\b({'|'.join(re.escape(q) for q in others)})\b", re.IGNORECASE
-            )
-            pp = sum(1 for e in turns if others_re.search(e["text"]))
+            # Tours du joueur qui interpellent un autre joueur (prénom ou perso).
+            pp = sum(1 for e in turns if self._pp_re[p].search(e["text"]))
             last = self._last_turn.get(p, -1)
             last_gm = self._last_gm_solicit.get(p, -1)
             out[p] = {
@@ -119,18 +143,23 @@ def run_episode(df_ep: pd.DataFrame, window: int = 75,
     Retourne un DataFrame long : une ligne par (turn_index, joueur).
     """
     players = players or DEFAULT_PLAYERS
-    ext = SignalExtractor(window=window, players=players)
+    campaign = int(df_ep["campaign"].iloc[0])
+    ep_num = df_ep["ep_num"].iloc[0]
+    aliases = CHARACTERS.get(campaign, {})
+    ext = SignalExtractor(window=window, players=players, aliases=aliases)
     rows = []
     for event in iter_events(df_ep):
         ext.push(event)
         snap = ext.snapshot()
         for p, sig in snap.items():
-            rows.append({"turn_index": event["turn_index"], "player": p, **sig})
+            rows.append({"campaign": campaign, "ep_num": ep_num,
+                         "turn_index": event["turn_index"], "player": p,
+                         "window": window, "n_players": len(players), **sig})
     return pd.DataFrame(rows)
 
 
 if __name__ == "__main__":
-    df = load_events("cc3/data/cr_turns.csv")
+    df = load_events("data/cr_turns.csv")
     ep = df[(df["campaign"] == 2) & (df["ep_num"] == 65)]
     t0 = time.perf_counter()
     sig = run_episode(ep, window=75)

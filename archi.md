@@ -159,6 +159,8 @@ Sortie contrainte par schéma JSON (mode `json_schema` de l'API Mistral) :
 
 Le fallback templates génère le même schéma sans réseau ("SAM est silencieux depuis 47 tours ; une situation le mettant face à un choix serait opportune"). Il sert aux tests automatisés, au débit d'API nul, et de comparateur dans l'évaluation (LLM vs gabarits : une ablation gratuite sur le contenu).
 
+> **Implémentation (cc3/intervention/)** : `base.make_directive(alert, content)` construit la directive (`disengagement`/`domination` → `shift_spotlight`, `relance` → `inject_pacing`) ; `templates.directive_from_report(report)` remplit une phrase à trous par type d'alerte. `llm.py` à faire, avec la même sortie.
+
 ### 2.7 File et consommateurs
 
 La directive part dans une file asynchrone (en replay : une liste ; en production : une queue du framework). Deux consommateurs possibles :
@@ -166,7 +168,7 @@ La directive part dans une file asynchrone (en replay : une liste ; en productio
 - **LLM MJ / Narrateur** : la directive entre dans son contexte de prompt comme consigne de narration ("intègre ceci à la prochaine transition de scène"). C'est la pile multi-agents du CC1.
 - **MJ humain** : les directives s'affichent dans un panneau latéral, il en fait ce qu'il veut. Position non substitutive, comme LLMediator.
 
-> **Implémentation (cc3/directive_queue.py)** : `DirectiveQueue` (`push`, `pop`, `pop_all`), une liste en replay. Fichier renommé pour ne pas masquer le module `queue` de la lib standard.
+> **Implémentation (cc3/directive_queue.py)** : `DirectiveQueue` (`push`, `pop`, `pop_all`), une liste en replay. Fichier renommé pour ne pas masquer le module `queue` de la lib standard. `narrator.py` = consommateur MJ humain : en replay, la file est vidée à chaque tour du MJ (`consume`), avec le délai émission → lecture ; `format_directive` pour l'affichage.
 
 ### 2.8 Évaluateur
 
@@ -228,7 +230,7 @@ sgmllm/
   evaluate.py     # journalisation + métriques + figures
 ```
 
-> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `directive_queue.py`, `main.py` faits, testés dans `tests/` ; `get_dataset.py` produit les données. `run_episode` (signals.py) joue le rôle de `replay.py` pour un épisode. Restent à faire : `intervention/`, `narrator.py`, `evaluate.py`, diagnostic v2.
+> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (templates), `directive_queue.py`, `narrator.py`, `main.py` faits, testés dans `tests/` ; `get_dataset.py` produit les données. `run_episode` (signals.py) joue le rôle de `replay.py` pour un épisode. Restent à faire : `intervention/llm.py`, `evaluate.py`, diagnostic v2.
 
 L'interface entre chaque module est un contrat JSON (événement → état → directive) : c'est ça, la greffabilité. Changer le LLM d'intervention, le consommateur, ou la source d'événements ne touche qu'un adaptateur.
 

@@ -12,9 +12,11 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 | `reporter.py` | Compte rendu JSON (archi 2.5) : `build_report`, `report_for_tick`, `to_json` | fait |
 | `policy.py` | Politique de déclenchement (archi 2.4) : `Policy`, `run_policy` | fait |
 | `directive_queue.py` | File de directives (archi 2.7), liste en replay | fait |
-| `main.py` | Démo : rejoue C2E65, signaux → scores → politique → comptes rendus en file | fait |
+| `intervention/` | `base.py` (format de directive) + `templates.py` (fallback hors-ligne) | fait (LLM à faire) |
+| `narrator.py` | Consommateur MJ humain : lit la file, affiche, mesure le délai | fait |
+| `main.py` | Démo : rejoue C2E65 tour par tour, de l'alerte à la directive lue par le MJ | fait |
 | `tests/` | Tests pytest de tous les modules | fait |
-| `intervention/`, `narrator.py`, `replay.py`, `evaluate.py` | Couche action + évaluation | à faire |
+| `intervention/llm.py`, `replay.py`, `evaluate.py` | LLM d'intervention + évaluation | à faire |
 
 ## Choix réalisés (et pourquoi)
 
@@ -26,6 +28,7 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 - **Fenêtre par défaut `W = 75`** (plage 50-100 de la spec).
 - **Politique : une seule alerte par tick** (le score le plus haut parmi les joueurs hors cooldown). `persistent_for` compte les **ticks** consécutifs au-dessus du seuil (`medium` à 3, `high` à 5) ; la persistance continue de monter pendant le cooldown. `reset()` entre deux épisodes (fait par `run_policy`).
 - **`directive_queue.py` plutôt que `queue.py`** : un `queue.py` local masquerait le module `queue` de la lib standard.
+- **Le MJ lit la file à chacun de ses tours** (`role == "GM"`) : c'est là qu'il reprend la narration. Le délai émission → lecture est journalisé pour `evaluate.py`.
 
 ## Tests
 
@@ -43,6 +46,6 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 
 ## Reste à faire
 
-- Couche action : `intervention/` (LLM + fallback templates), `narrator.py`. Pour l'instant `main.py` met les comptes rendus en file, en attendant les directives.
+- Couche action : `intervention/llm.py` (Mistral, sortie contrainte, repli sur les templates). Narrateur agent LLM en option (archi 7.3).
 - `replay.py` / `evaluate.py` : rejouage multi-épisodes, métriques vs fenêtres annotées.
 - Diagnostic v2 (régression logistique) et signal `emotion_trend` (BERT/GoEmotions) : ablations prévues par l'archi.

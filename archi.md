@@ -94,6 +94,8 @@ Version v1 : fonctions à seuils transparentes (ex. `disengagement = min(1, sile
 
 C'est elle qui décide *quand* alerter, indépendamment des scores : un score au-dessus du seuil crée une alerte ; le `cooldown` (une directive par joueur au minimum tous les `N` tours, ex. 75) empêche le spam ; l'`urgency` monte avec la persistance de l'alerte (combien de fenêtres consécutives au-dessus du seuil). La précision et le throttling priment sur le rappel maximal : une intervention toutes les trente secondes rend le module rejetable même si chaque intervention est bonne.
 
+> **Implémentation (cc3/policy.py)** : `Policy(threshold=0.75, cooldown=75)`, `check(tick, scores)` renvoie au plus une alerte par tick (score max parmi les joueurs hors cooldown). `persistent_for` = ticks consécutifs au-dessus du seuil (`low` < 3 ≤ `medium` < 5 ≤ `high`). `run_policy(sig_df, policy)` rejoue un épisode scoré et fait le `reset()`.
+
 ### 2.5 Compte rendu (JSON structuré)
 
 Émis seulement sur alerte. C'est l'interface entre les deux couches : un état, pas de la prose.
@@ -164,6 +166,8 @@ La directive part dans une file asynchrone (en replay : une liste ; en productio
 - **LLM MJ / Narrateur** : la directive entre dans son contexte de prompt comme consigne de narration ("intègre ceci à la prochaine transition de scène"). C'est la pile multi-agents du CC1.
 - **MJ humain** : les directives s'affichent dans un panneau latéral, il en fait ce qu'il veut. Position non substitutive, comme LLMediator.
 
+> **Implémentation (cc3/directive_queue.py)** : `DirectiveQueue` (`push`, `pop`, `pop_all`), une liste en replay. Fichier renommé pour ne pas masquer le module `queue` de la lib standard.
+
 ### 2.8 Évaluateur
 
 Branche en parallèle : il enregistre tout (signaux, scores, alertes, directives, timestamps de traitement) et produit les métriques du rapport : précision/rappel par classe et délai de détection contre les fenêtres annotées, latence et coût par étage, équilibre du temps de parole avec/sans le filtre d'alertes, évaluation humaine des directives.
@@ -224,7 +228,7 @@ sgmllm/
   evaluate.py     # journalisation + métriques + figures
 ```
 
-> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `reporter.py`, `main.py` faits ; `policy.py` = squelette (seuils/cooldown/persistence déclarés, logique à écrire) ; `get_dataset.py` produit les données. `run_episode` (signals.py) joue le rôle de `replay.py` pour un épisode. Restent à faire : `intervention/`, `queue.py`, `narrator.py`, `evaluate.py`, diagnostic v2.
+> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `directive_queue.py`, `main.py` faits, testés dans `tests/` ; `get_dataset.py` produit les données. `run_episode` (signals.py) joue le rôle de `replay.py` pour un épisode. Restent à faire : `intervention/`, `narrator.py`, `evaluate.py`, diagnostic v2.
 
 L'interface entre chaque module est un contrat JSON (événement → état → directive) : c'est ça, la greffabilité. Changer le LLM d'intervention, le consommateur, ou la source d'événements ne touche qu'un adaptateur.
 

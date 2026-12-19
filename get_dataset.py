@@ -32,4 +32,4 @@ first_ok = turns.sort_values("turn_index").groupby("episode_title")["speaker"].f
 keep = first_ok[first_ok == "MATT"].index
 turns = turns[turns["episode_title"].isin(keep)].copy()
 
-turns.to_csv("cc3/data/cr_turns.csv", index=False)
+turns.to_csv("data/cr_turns.csv", index=False)

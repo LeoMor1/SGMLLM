@@ -10,9 +10,11 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 | `signals.py` | Extracteur de signaux (archi 2.2) : fenêtre glissante, `push`/`snapshot`, `run_episode` | fait |
 | `diagnostic.py` | Scores v1 (archi 2.3) : `diagnostic_v1`, `diagnose` | fait |
 | `reporter.py` | Compte rendu JSON (archi 2.5) : `build_report`, `report_for_tick`, `to_json` | fait |
-| `policy.py` | Politique de déclenchement (archi 2.4) | squelette (seuils + cooldown + persistence, sans logique) |
-| `main.py` | Démo : rejoue C2E65, affiche signaux + scores du dernier tour | fait |
-| `intervention/`, `queue.py`, `narrator.py`, `replay.py`, `evaluate.py` | Couche action + évaluation | à faire |
+| `policy.py` | Politique de déclenchement (archi 2.4) : `Policy`, `run_policy` | fait |
+| `directive_queue.py` | File de directives (archi 2.7), liste en replay | fait |
+| `main.py` | Démo : rejoue C2E65, signaux → scores → politique → comptes rendus en file | fait |
+| `tests/` | Tests pytest de tous les modules | fait |
+| `intervention/`, `narrator.py`, `replay.py`, `evaluate.py` | Couche action + évaluation | à faire |
 
 ## Choix réalisés (et pourquoi)
 
@@ -22,6 +24,16 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 - **`disengagement` lissé et clampé** : `min(1, (min(silence,W) + min(last_solicited_by_gm,W)) / (1.6*W))`. Le clamp à `W` évite qu'un joueur jamais sollicité sature le score à 1.0 ; la moyenne lisse mieux que le `max`.
 - **Métadonnées embarquées dans chaque ligne de signal** (`window`, `n_players`, `campaign`, `ep_num`) : `diagnostic_v1(signals)` suffit, sans repasser les paramètres (défauts 75/7 sinon).
 - **Fenêtre par défaut `W = 75`** (plage 50-100 de la spec).
+- **Politique : une seule alerte par tick** (le score le plus haut parmi les joueurs hors cooldown). `persistent_for` compte les **ticks** consécutifs au-dessus du seuil (`medium` à 3, `high` à 5) ; la persistance continue de monter pendant le cooldown. `reset()` entre deux épisodes (fait par `run_policy`).
+- **`directive_queue.py` plutôt que `queue.py`** : un `queue.py` local masquerait le module `queue` de la lib standard.
+
+## Tests
+
+```bash
+../.venv/bin/python -m pytest tests
+```
+
+À lancer depuis la racine du projet (pas de `conftest.py`, les imports se font depuis le dossier courant).
 
 ## Résultats mesurés (C2E65, W=75)
 
@@ -31,7 +43,6 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 
 ## Reste à faire
 
-- `policy.py` : logique d'alerte réelle (seuil, cooldown, urgence/persistance).
-- Couche action : `intervention/` (LLM + fallback templates), `queue.py`, `narrator.py`.
+- Couche action : `intervention/` (LLM + fallback templates), `narrator.py`. Pour l'instant `main.py` met les comptes rendus en file, en attendant les directives.
 - `replay.py` / `evaluate.py` : rejouage multi-épisodes, métriques vs fenêtres annotées.
 - Diagnostic v2 (régression logistique) et signal `emotion_trend` (BERT/GoEmotions) : ablations prévues par l'archi.

@@ -59,17 +59,13 @@ def to_json(report: dict) -> str:
 if __name__ == "__main__":
     from signals import load_events, run_episode, iter_events
     from diagnostic import diagnose
+    from policy import Policy, run_policy
 
     df = load_events("data/cr_turns.csv")
     ep = df[(df["campaign"] == 2) & (df["ep_num"] == 65)]
     sig = diagnose(run_episode(ep, window=75))
 
-    # Demo : première alerte "disengagement >= 0.75" (règle jouée par policy.py).
-    alert_rows = sig[sig["disengagement"] >= 0.75]
-    tick = int(alert_rows["turn_index"].min())
-    alerts = [{"type": "disengagement", "target": r.player, "score": round(r.disengagement, 3),
-               "urgency": "medium", "persistent_for": 1}
-              for r in sig[sig["turn_index"] == tick].itertuples() if r.disengagement >= 0.75]
-    context = list(iter_events(ep[ep["turn_index"] <= tick]))
-    report = report_for_tick(sig, tick, alerts, context)
-    print(to_json(report))
+    # Demo : premier compte rendu émis par la politique.
+    first = run_policy(sig, Policy())[0]
+    context = list(iter_events(ep[ep["turn_index"] <= first["tick"]]))
+    print(to_json(report_for_tick(sig, first["tick"], first["alerts"], context)))

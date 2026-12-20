@@ -1,21 +1,39 @@
 class Policy:
-    def __init__(self, threshold: float = 0.75, cooldown: int = 75) -> None:
-        if not 0 <= threshold <= 1:
-            raise ValueError("threshold doit être compris entre 0 et 1")
-        if cooldown < 0:
-            raise ValueError("cooldown ne peut pas être négatif")
+    def __init__(self, threshold: float = 0.75, cooldown: int = 75,
+                 global_cooldown: int = 0, warmup: int = 0,
+                 thresholds: dict[str, float] | None = None) -> None:
+        """
+        threshold       : seuil par défaut, pour tous les types d'alerte
+        thresholds      : seuils propres à certains types, ex. {"domination": 0.9}
+        cooldown        : tours minimum entre deux directives pour un même joueur
+        global_cooldown : tours minimum entre deux directives pour toute la table
+        warmup          : pas d'alerte avant ce tick (fenêtre pas encore remplie)
+        """
+        thresholds = thresholds or {}
+        if not all(0 <= t <= 1 for t in [threshold, *thresholds.values()]):
+            raise ValueError("les seuils doivent être compris entre 0 et 1")
+        if min(cooldown, global_cooldown, warmup) < 0:
+            raise ValueError("cooldown, global_cooldown et warmup ne peuvent pas être négatifs")
 
         self.threshold = threshold
+        self.thresholds = thresholds
         self.cooldown = cooldown
+        self.global_cooldown = global_cooldown
+        self.warmup = warmup
         self.last_directive: dict[str, int] = {}
+        self.last_global: int | None = None
         self.persistence: dict[tuple[str, str], int] = {}
 
     def reset(self) -> None:
         """Réinitialise l'état avant de commencer un nouvel épisode."""
         self.last_directive.clear()
+        self.last_global = None
         self.persistence.clear()
 
     def check(self, tick: int, scores: dict) -> list[dict]:
+        if tick < self.warmup:
+            return []
+
         candidates = []
         active_scores = set()
 
@@ -24,7 +42,7 @@ class Policy:
                 key = (player, alert_type)
                 active_scores.add(key)
 
-                if score < self.threshold:
+                if score < self.thresholds.get(alert_type, self.threshold):
                     self.persistence.pop(key, None)
                     continue
 
@@ -45,7 +63,10 @@ class Policy:
             if key not in active_scores:
                 del self.persistence[key]
 
-        if not candidates:
+        global_cooldown_passed = (
+            self.last_global is None or tick - self.last_global >= self.global_cooldown
+        )
+        if not candidates or not global_cooldown_passed:
             return []
 
         score, player, alert_type, persistence = max(
@@ -61,6 +82,7 @@ class Policy:
             urgency = "low"
 
         self.last_directive[player] = tick
+        self.last_global = tick
 
         return [{
             "type": alert_type,

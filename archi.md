@@ -94,7 +94,7 @@ Version v1 : fonctions à seuils transparentes (ex. `disengagement = min(1, sile
 
 C'est elle qui décide *quand* alerter, indépendamment des scores : un score au-dessus du seuil crée une alerte ; le `cooldown` (une directive par joueur au minimum tous les `N` tours, ex. 75) empêche le spam ; l'`urgency` monte avec la persistance de l'alerte (combien de fenêtres consécutives au-dessus du seuil). La précision et le throttling priment sur le rappel maximal : une intervention toutes les trente secondes rend le module rejetable même si chaque intervention est bonne.
 
-> **Implémentation (cc3/policy.py)** : `Policy(threshold=0.75, cooldown=75)`, `check(tick, scores)` renvoie au plus une alerte par tick (score max parmi les joueurs hors cooldown). `persistent_for` = ticks consécutifs au-dessus du seuil (`low` < 3 ≤ `medium` < 5 ≤ `high`). `run_policy(sig_df, policy)` rejoue un épisode scoré et fait le `reset()`.
+> **Implémentation (cc3/policy.py)** : `Policy(threshold=0.75, cooldown=75)`, `check(tick, scores)` renvoie au plus une alerte par tick (score max parmi les joueurs hors cooldown). `persistent_for` = ticks consécutifs au-dessus du seuil (`low` < 3 ≤ `medium` < 5 ≤ `high`). `run_policy(sig_df, policy)` rejoue un épisode scoré et fait le `reset()`. Options : `thresholds` (seuil par type), `global_cooldown` (une directive max tous les N tours pour la table), `warmup` (pas d'alerte avant que la fenêtre soit remplie). Réglages du replay : `warmup = W`, `global_cooldown = 20`, `domination` à 0.9.
 
 ### 2.5 Compte rendu (JSON structuré)
 
@@ -230,7 +230,7 @@ sgmllm/
   evaluate.py     # journalisation + métriques + figures
 ```
 
-> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (templates), `directive_queue.py`, `narrator.py`, `main.py` faits, testés dans `tests/` ; `get_dataset.py` produit les données. `run_episode` (signals.py) joue le rôle de `replay.py` pour un épisode. Restent à faire : `intervention/llm.py`, `evaluate.py`, diagnostic v2.
+> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (templates), `directive_queue.py`, `narrator.py`, `replay.py`, `main.py` faits, testés dans `tests/` ; `get_dataset.py` produit les données. `replay.py` enchaîne tout l'épisode tour par tour et journalise les directives dans `data/replay_log.csv`. Restent à faire : `intervention/llm.py`, `evaluate.py`, diagnostic v2.
 
 L'interface entre chaque module est un contrat JSON (événement → état → directive) : c'est ça, la greffabilité. Changer le LLM d'intervention, le consommateur, ou la source d'événements ne touche qu'un adaptateur.
 

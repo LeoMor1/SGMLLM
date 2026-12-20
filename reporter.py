@@ -59,13 +59,14 @@ def to_json(report: dict) -> str:
 if __name__ == "__main__":
     from signals import load_events, run_episode, iter_events
     from diagnostic import diagnose
-    from policy import Policy, run_policy
+    from policy import run_policy
+    from replay import make_policy
 
     df = load_events("data/cr_turns.csv")
-    ep = df[(df["campaign"] == 2) & (df["ep_num"] == 65)]
+    ep = df[(df["campaign"] == 2) & (df["ep_num"] == "65")]
     sig = diagnose(run_episode(ep, window=75))
 
     # Demo : premier compte rendu émis par la politique.
-    first = run_policy(sig, Policy())[0]
+    first = run_policy(sig, make_policy())[0]
     context = list(iter_events(ep[ep["turn_index"] <= first["tick"]]))
     print(to_json(report_for_tick(sig, first["tick"], first["alerts"], context)))

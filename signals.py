@@ -42,9 +42,13 @@ SIGNALS = ["talk_share", "silence", "last_solicited_by_gm", "pp_interaction"]
 def load_events(csv_path: str, players: list[str] | None = None) -> pd.DataFrame:
     """Charge le CSV et n'émet que les événements du jeu (GM + joueurs)."""
     players = players or DEFAULT_PLAYERS
-    df = pd.read_csv(csv_path)
+    # ep_num en texte : certains épisodes sont numérotés "115.10", "141.015"...
+    df = pd.read_csv(csv_path, dtype={"ep_num": str})
     df = df[(df["role"] == "GM") | (df["speaker"].isin(players))]
-    return df.sort_values(["campaign", "ep_num", "turn_index"]).reset_index(drop=True)
+    # Tri numérique des épisodes (2 avant 10), même si ep_num est du texte.
+    df = df.sort_values(["campaign", "ep_num", "turn_index"],
+                        key=lambda col: col.astype(float) if col.name == "ep_num" else col)
+    return df.reset_index(drop=True)
 
 
 def iter_events(df: pd.DataFrame):

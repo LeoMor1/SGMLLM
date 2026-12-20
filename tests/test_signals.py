@@ -77,3 +77,28 @@ def test_extracteur_resets_for_a_new_episode():
 
     assert "Dali" in resultats
     assert set(resultats) == set(PLAYERS)
+
+def test_load_events_keeps_ep_num_as_text(tmp_path):
+    fichier = tmp_path / "turns.csv"
+
+    pd.DataFrame([
+        event(1, "115.10", 0, "Leo", "GM", "À Dali."),
+        event(1, "115.10", 1, "Dali", "player", "Je joue."),
+    ]).to_csv(fichier, index=False)
+
+    resultats = load_events(str(fichier), players=PLAYERS)
+
+    assert list(resultats["ep_num"]) == ["115.10", "115.10"]
+
+
+def test_load_events_sorts_episodes_numerically(tmp_path):
+    fichier = tmp_path / "turns.csv"
+
+    pd.DataFrame([
+        event(1, "10", 0, "Leo", "GM"),
+        event(1, "2", 0, "Leo", "GM"),
+    ]).to_csv(fichier, index=False)
+
+    resultats = load_events(str(fichier), players=PLAYERS)
+
+    assert list(resultats["ep_num"]) == ["2", "10"]

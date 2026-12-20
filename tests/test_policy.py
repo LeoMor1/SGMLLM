@@ -93,6 +93,12 @@ def test_invalid_parameters_raise_an_error():
     with pytest.raises(ValueError):
         Policy(cooldown=-1)
 
+    with pytest.raises(ValueError):
+        Policy(thresholds={"domination": 2})
+
+    with pytest.raises(ValueError):
+        Policy(warmup=-1)
+
 
 def test_reset_clears_cooldown_and_persistence():
     policy = Policy(threshold=0.75, cooldown=75)
@@ -137,3 +143,30 @@ def test_run_policy_returns_alerts_with_their_tick():
     assert len(resultats) == 1
     assert resultats[0]["tick"] == 2
     assert resultats[0]["alerts"][0]["target"] == "LEO"
+
+
+def test_no_alert_during_warmup():
+    policy = Policy(threshold=0.75, warmup=10)
+    scores = {"LEO": {"disengagement": 0.8}}
+
+    assert policy.check(5, scores) == []
+    assert len(policy.check(10, scores)) == 1
+
+
+def test_global_cooldown_limits_directives_for_the_whole_table():
+    policy = Policy(threshold=0.75, cooldown=1, global_cooldown=5)
+
+    assert policy.check(1, {"LEO": {"disengagement": 0.8}})[0]["target"] == "LEO"
+    assert policy.check(2, {"DALI": {"disengagement": 0.8}}) == []
+    assert policy.check(6, {"DALI": {"disengagement": 0.8}})[0]["target"] == "DALI"
+
+
+def test_threshold_can_be_set_per_alert_type():
+    policy = Policy(threshold=0.75, thresholds={"domination": 0.9})
+
+    alerts = policy.check(1, {
+        "LEO": {"domination": 0.85},
+        "DALI": {"disengagement": 0.8},
+    })
+
+    assert alerts[0]["target"] == "DALI"

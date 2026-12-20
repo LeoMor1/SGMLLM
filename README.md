@@ -14,9 +14,10 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 | `directive_queue.py` | File de directives (archi 2.7), liste en replay | fait |
 | `intervention/` | `base.py` (format de directive) + `templates.py` (fallback hors-ligne) | fait (LLM à faire) |
 | `narrator.py` | Consommateur MJ humain : lit la file, affiche, mesure le délai | fait |
-| `main.py` | Démo : rejoue C2E65 tour par tour, de l'alerte à la directive lue par le MJ | fait |
+| `replay.py` | Rejoue un ou plusieurs épisodes tour par tour, journalise les directives en CSV | fait |
+| `main.py` | Démo : rejoue C2E65, de l'alerte à la directive lue par le MJ | fait |
 | `tests/` | Tests pytest de tous les modules | fait |
-| `intervention/llm.py`, `replay.py`, `evaluate.py` | LLM d'intervention + évaluation | à faire |
+| `intervention/llm.py`, `evaluate.py` | LLM d'intervention + évaluation | à faire |
 
 ## Choix réalisés (et pourquoi)
 
@@ -26,7 +27,7 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 - **`disengagement` lissé et clampé** : `min(1, (min(silence,W) + min(last_solicited_by_gm,W)) / (1.6*W))`. Le clamp à `W` évite qu'un joueur jamais sollicité sature le score à 1.0 ; la moyenne lisse mieux que le `max`.
 - **Métadonnées embarquées dans chaque ligne de signal** (`window`, `n_players`, `campaign`, `ep_num`) : `diagnostic_v1(signals)` suffit, sans repasser les paramètres (défauts 75/7 sinon).
 - **Fenêtre par défaut `W = 75`** (plage 50-100 de la spec).
-- **Politique : une seule alerte par tick** (le score le plus haut parmi les joueurs hors cooldown). `persistent_for` compte les **ticks** consécutifs au-dessus du seuil (`medium` à 3, `high` à 5) ; la persistance continue de monter pendant le cooldown. `reset()` entre deux épisodes (fait par `run_policy`).
+- **Politique : une seule alerte par tick** (le score le plus haut parmi les joueurs hors cooldown). En replay (`replay.make_policy`) : pas d'alerte avant `turn_index >= W` (fenêtre pas remplie), **cooldown global** de 20 tours pour toute la table en plus du cooldown par joueur, et **seuil `domination` à 0.9** (≈ 26 % de la parole à 7 joueurs ; à 0.75 l'alerte partait dès 21 %, pour une part équitable de 14 %). Sur C2E65 : 178 → 110 directives. `persistent_for` compte les **ticks** consécutifs au-dessus du seuil (`medium` à 3, `high` à 5) ; la persistance continue de monter pendant le cooldown. `reset()` entre deux épisodes (fait par `run_policy`).
 - **`directive_queue.py` plutôt que `queue.py`** : un `queue.py` local masquerait le module `queue` de la lib standard.
 - **Le MJ lit la file à chacun de ses tours** (`role == "GM"`) : c'est là qu'il reprend la narration. Le délai émission → lecture est journalisé pour `evaluate.py`.
 
@@ -38,6 +39,16 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 
 À lancer depuis la racine du projet (pas de `conftest.py`, les imports se font depuis le dossier courant).
 
+## Replay
+
+```bash
+../.venv/bin/python replay.py --limit 5        # 5 premiers épisodes
+../.venv/bin/python replay.py                  # les 342 (long)
+../.venv/bin/python replay.py --global-cooldown 40 --domination 0.95   # réglages
+```
+
+Écrit `data/replay_log.csv` : une ligne par directive (`tick` d'émission, `read_at`, `delay`, type, cible, signal, score, texte). `read_at` vide = directive émise après le dernier tour du MJ, jamais lue.
+
 ## Résultats mesurés (C2E65, W=75)
 
 - ~95 µs/tick pour signaux+diagnostic (dans l'ordre de grandeur "~µs à ~ms" de l'archi).
@@ -47,5 +58,5 @@ Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes 
 ## Reste à faire
 
 - Couche action : `intervention/llm.py` (Mistral, sortie contrainte, repli sur les templates). Narrateur agent LLM en option (archi 7.3).
-- `replay.py` / `evaluate.py` : rejouage multi-épisodes, métriques vs fenêtres annotées.
+- `evaluate.py` : métriques vs fenêtres annotées, à partir du journal de `replay.py`.
 - Diagnostic v2 (régression logistique) et signal `emotion_trend` (BERT/GoEmotions) : ablations prévues par l'archi.

@@ -127,18 +127,22 @@ C'est elle qui décide *quand* alerter, indépendamment des scores : un score au
 
 ### 2.6 LLM d'intervention
 
-Seule brique générative de la couche action. Rôle : traduire l'état social en directive actionnable, en une ou deux phrases ancrées dans le contexte. Prompt système (à affiner) :
+Seule brique générative de la couche action. Rôle : traduire l'état social en directive actionnable, en une ou deux phrases ancrées dans le contexte. Prompt système (version actuelle, en anglais) :
 
 ```text
-Tu es l'assistant social d'un Maître de Jeu. Tu reçois l'état social
-d'une table de jeu de rôle et le contexte récent. Une seule alerte est
-active. Rédige une directive que le MJ pourra intégrer à sa narration
-sans interrompre le jeu. Règles :
-- ne t'adresse jamais aux joueurs directement, tu conseille le MJ ;
-- ancre la suggestion dans le contexte fourni (une situation, un PNJ,
-  une question à poser) ;
-- une ou deux phrases maximum, jamais de méta-commentaire ;
-- réponds uniquement avec le JSON du schéma fourni.
+You are the social assistant of a Game Master (GM). You receive the
+social state of a tabletop role-playing table and the recent context. A single
+alert is active. Write an action recommendation for the GM. Rules:
+- never address the players directly, you advise the GM;
+- "content" is a concrete recommendation: what to do, which question to ask,
+  which NPC to involve, which situation to create — NOT a text the GM would say
+  out loud, the GM writes their own narration;
+- anchor the recommendation in the provided context (an ongoing situation,
+  a present NPC, a scene stake);
+- one or two sentences maximum, never meta-commentary;
+- write "content" in the same language as the provided context (the recent
+  turns), whatever that language is;
+- respond only with the JSON of the provided schema.
 ```
 
 Sortie contrainte par schéma JSON (mode `json_schema` de l'API Mistral) :
@@ -159,7 +163,7 @@ Sortie contrainte par schéma JSON (mode `json_schema` de l'API Mistral) :
 
 Le fallback templates génère le même schéma sans réseau ("SAM est silencieux depuis 47 tours ; une situation le mettant face à un choix serait opportune"). Il sert aux tests automatisés, au débit d'API nul, et de comparateur dans l'évaluation (LLM vs gabarits : une ablation gratuite sur le contenu).
 
-> **Implémentation (cc3/intervention/llm.py)** : litellm seul backend, tout modèle via `model`. Le prompt système précise que `content` est une **recommandation d'action pour le MJ** (quoi faire, quelle question poser, quel PNJ impliquer) ancrée dans le contexte — pas un texte de narration à lire tel quel : le MJ reste l'auteur de sa narration.
+> **Implémentation (cc3/intervention/llm.py)** : litellm seul backend, tout modèle via `model`. Le prompt système précise que `content` est une **recommandation d'action pour le MJ** (quoi faire, quelle question poser, quel PNJ impliquer) ancrée dans le contexte — pas un texte de narration à lire tel quel : le MJ reste l'auteur de sa narration. Le prompt est en anglais ; la langue de `content` est celle du contexte, détectée par `_context_language` (heuristique stopwords EN/FR, anglais par défaut) et injectée explicitement dans le message utilisateur (« The recent turns of the context are in English. Write 'content' in English. ») — une consigne implicite ne suffisait pas avec un petit modèle.
 
 > **Implémentation (cc3/intervention/)** : `base.make_directive(alert, content)` construit la directive (`disengagement`/`domination` → `shift_spotlight`, `relance` → `inject_pacing`) ; `templates.directive_from_report(report)` remplit une phrase à trous par type d'alerte (fallback hors-ligne, tests, ablation) ; `llm.directive_from_report(report, model=...)` a la même sortie via litellm. Clé API dans `.env` (python-dotenv), ignoré par git.
 
@@ -232,7 +236,7 @@ sgmllm/
   evaluate.py     # journalisation + métriques + figures
 ```
 
-> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (base + templates + llm), `directive_queue.py`, `narrator.py`, `replay.py`, `main.py` faits, testés dans `tests/` (47 tests, `uv run pytest` depuis la racine) ; `get_dataset.py` produit les données. `replay.py` enchaîne tout l'épisode tour par tour et journalise les directives dans `data/replay_log.csv`. Restent à faire : `evaluate.py`, diagnostic v2, `emotion_trend`.
+> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (base + templates + llm), `directive_queue.py`, `narrator.py`, `replay.py`, `main.py`, `evaluate.py` faits, testés dans `tests/` (51 tests, `uv run pytest` depuis la racine) ; `get_dataset.py` produit les données. `replay.py` enchaîne tout l'épisode tour par tour et journalise les directives dans `data/replay_log.csv` ; `main.py` est une démo multi-épisodes (titre + contexte de scène + directives LLM ancrées, options `--start`/`--episodes`/`--per-episode`/`--no-llm`). Restent à faire : diagnostic v2, `emotion_trend`, annotations + évaluation humaine.
 
 L'interface entre chaque module est un contrat JSON (événement → état → directive) : c'est ça, la greffabilité. Changer le LLM d'intervention, le consommateur, ou la source d'événements ne touche qu'un adaptateur.
 

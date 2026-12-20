@@ -1,21 +1,3 @@
-"""Démo SGMLLM sur un grand nombre d'épisodes, pour montrer que le contexte
-de chaque partie est pris en compte par le LLM d'intervention.
-
-Pour chaque épisode de la campagne choisie, le programme affiche :
-  - le titre de l'épisode et le nombre de tours ;
-  - quelques tours de contexte (la scène en cours au moment de l'alerte) ;
-  - les directives générées par le LLM pour les premières alertes de
-    l'épisode — on voit que la recommandation change d'un épisode à l'autre
-    parce qu'elle est ancrée dans le contexte (quête, PNJ, lieu...).
-
-Usage (depuis cc3/) :
-    ../.venv/bin/python main.py                            # campagne 2, 10 épisodes
-    ../.venv/bin/python main.py --campaign 1 --episodes 20
-    ../.venv/bin/python main.py --per-episode 5            # 5 directives LLM par épisode
-    ../.venv/bin/python main.py --pause 2.0                # pause entre épisodes (filming)
-    ../.venv/bin/python main.py --no-llm                   # secours templates (hors-ligne)
-"""
-
 from __future__ import annotations
 
 import argparse

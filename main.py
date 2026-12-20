@@ -1,6 +1,14 @@
 from narrator import format_directive
 from replay import replay_episode
 from signals import load_events
+from diagnostic import diagnose
+from intervention import llm
+from intervention.templates import directive_from_report as template_directive
+from policy import run_policy
+from replay import make_policy
+from reporter import report_for_tick
+from signals import iter_events, run_episode
+
 
 df = load_events("data/cr_turns.csv")
 ep = df[(df["campaign"] == 2) & (df["ep_num"] == "65")]
@@ -16,16 +24,7 @@ if lues:
     print(f"\n{len(lues)} directives lues, délai moyen {delai_moyen:.1f} tours")
 print(f"{len(items) - len(lues)} directives jamais lues")
 
-# --- Boucle classique : diagnostic -> compte rendu -> LLM -> directive finale MJ ---
-from diagnostic import diagnose
-from intervention import llm
-from intervention.templates import directive_from_report as template_directive
-from policy import run_policy
-from replay import make_policy
-from reporter import report_for_tick
-from signals import iter_events, run_episode
-
-print("\n=== Boucle classique : diagnostic -> compte rendu -> LLM -> MJ ===")
+print("\n=== Boucle classique ===")
 sig = diagnose(run_episode(ep, window=75))
 alerts = run_policy(sig, make_policy(window=75))
 if not alerts:

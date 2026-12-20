@@ -161,7 +161,7 @@ Le fallback templates génère le même schéma sans réseau ("SAM est silencieu
 
 > **Implémentation (cc3/intervention/llm.py)** : litellm seul backend, tout modèle via `model`. Le prompt système précise que `content` est une **recommandation d'action pour le MJ** (quoi faire, quelle question poser, quel PNJ impliquer) ancrée dans le contexte — pas un texte de narration à lire tel quel : le MJ reste l'auteur de sa narration.
 
-> **Implémentation (cc3/intervention/)** : `base.make_directive(alert, content)` construit la directive (`disengagement`/`domination` → `shift_spotlight`, `relance` → `inject_pacing`) ; `templates.directive_from_report(report)` remplit une phrase à trous par type d'alerte. `llm.py` à faire, avec la même sortie.
+> **Implémentation (cc3/intervention/)** : `base.make_directive(alert, content)` construit la directive (`disengagement`/`domination` → `shift_spotlight`, `relance` → `inject_pacing`) ; `templates.directive_from_report(report)` remplit une phrase à trous par type d'alerte (fallback hors-ligne, tests, ablation) ; `llm.directive_from_report(report, model=...)` a la même sortie via litellm. Clé API dans `.env` (python-dotenv), ignoré par git.
 
 ### 2.7 File et consommateurs
 
@@ -170,7 +170,7 @@ La directive part dans une file asynchrone (en replay : une liste ; en productio
 - **LLM MJ / Narrateur** : la directive entre dans son contexte de prompt comme consigne de narration ("intègre ceci à la prochaine transition de scène"). C'est la pile multi-agents du CC1.
 - **MJ humain** : les directives s'affichent dans un panneau latéral, il en fait ce qu'il veut. Position non substitutive, comme LLMediator.
 
-> **Implémentation (cc3/directive_queue.py)** : `DirectiveQueue` (`push`, `pop`, `pop_all`), une liste en replay. Fichier renommé pour ne pas masquer le module `queue` de la lib standard. `narrator.py` = consommateur MJ humain : en replay, la file est vidée à chaque tour du MJ (`consume`), avec le délai émission → lecture ; `format_directive` pour l'affichage.
+> **Implémentation (cc3/directive_queue.py)** : `DirectiveQueue` (`push`, `pop`, `pop_all`), une liste en replay. Fichier renommé pour ne pas masquer le module `queue` de la lib standard. `narrator.py` = consommateur MJ humain : en replay, la file est vidée à chaque tour du MJ (`consume`), avec le délai émission → lecture ; `format_directive` affiche le détail complet (urgence, type, cible, ticks, délai, signal+score, recommandation).
 
 ### 2.8 Évaluateur
 
@@ -232,7 +232,7 @@ sgmllm/
   evaluate.py     # journalisation + métriques + figures
 ```
 
-> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (templates), `directive_queue.py`, `narrator.py`, `replay.py`, `main.py` faits, testés dans `tests/` ; `get_dataset.py` produit les données. `replay.py` enchaîne tout l'épisode tour par tour et journalise les directives dans `data/replay_log.csv`. Restent à faire : `intervention/llm.py`, `evaluate.py`, diagnostic v2.
+> **Implémentation réelle (cc3/, plat, pas de package `sgmllm/`)** : `signals.py`, `diagnostic.py`, `policy.py`, `reporter.py`, `intervention/` (base + templates + llm), `directive_queue.py`, `narrator.py`, `replay.py`, `main.py` faits, testés dans `tests/` (47 tests, `uv run pytest` depuis la racine) ; `get_dataset.py` produit les données. `replay.py` enchaîne tout l'épisode tour par tour et journalise les directives dans `data/replay_log.csv`. Restent à faire : `evaluate.py`, diagnostic v2, `emotion_trend`.
 
 L'interface entre chaque module est un contrat JSON (événement → état → directive) : c'est ça, la greffabilité. Changer le LLM d'intervention, le consommateur, ou la source d'événements ne touche qu'un adaptateur.
 

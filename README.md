@@ -83,10 +83,3 @@ uv run pytest        # depuis la racine du projet (testpaths + pythonpath = ["cc
 ```
 
 Produit : volumes par signal/urgence/cible, délai émission→lecture, directives jamais lues, `talk_share` de la cible dans la fenêtre d'alerte vs sa moyenne d'épisode, et précision/rappel/délai de détection par classe si annotations fournies. Sur 3 épisodes : 359 directives, délai moyen 3.3 tours, ratio talk_share moyen des alertes `domination` = 1.84× la moyenne de la cible (cohérent avec le seuil à 0.9).
-
-## Reste à faire
-
-- Annotations des fenêtres + évaluation humaine des directives (Likert), ablation LLM vs templates.
-- **Diagnostic v2** (régression logistique, même interface que v1) : comparaison v1 vs v2.
-- **`emotion_trend`** (BERT/GoEmotions, archi 7.1) : ablation avec/sans.
-- Optionnel : narrateur agent LLM (7.3), compte rendu en langage naturel (7.2), tableau de bord MJ (7.4).

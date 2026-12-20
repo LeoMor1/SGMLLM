@@ -66,7 +66,7 @@ def test_directive_from_report_passe_le_modele_a_litellm(monkeypatch):
     def fake_complete(messages, model, api_key, timeout):
         calls["model"] = model
         assert messages[0]["role"] == "system"
-        assert "Compte rendu" in messages[1]["content"]
+        assert "Report (JSON)" in messages[1]["content"]
         return fake_llm_json()
 
     monkeypatch.setattr(llm, "_complete", fake_complete)
@@ -85,3 +85,20 @@ def test_modele_par_defaut_est_mistral(monkeypatch):
     monkeypatch.setattr(llm, "_complete", fake_complete)
     llm.directive_from_report(report_with_alert())
     assert calls["model"] == "mistral/mistral-small-latest"
+
+
+def test_context_language_detecte_la_langue_des_tours():
+    report = report_with_alert()
+    report["recent_context"] = [
+        {"speaker": "MATT", "text": "You enter the tavern and the room is loud."},
+        {"speaker": "SAM", "text": "I am looking for the guard, is he here?"},
+    ]
+    assert llm._context_language(report) == "English"
+    assert "in English" in llm.build_messages(report)[1]["content"]
+
+    report["recent_context"] = [
+        {"speaker": "MATT", "text": "Tu entres dans la taverne et la salle est bruyante."},
+        {"speaker": "SAM", "text": "Je cherche le garde, est-il ici ?"},
+    ]
+    assert llm._context_language(report) == "French"
+    assert "in French" in llm.build_messages(report)[1]["content"]

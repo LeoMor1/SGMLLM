@@ -18,17 +18,19 @@ from intervention.base import make_directive
 # .env : MISTRAL_API_KEY, OPENAI_API_KEY, ...
 load_dotenv()
 
-SYSTEM_PROMPT = """Tu es l'assistant social d'un Maître de Jeu. Tu reçois l'état social
-d'une table de jeu de rôle et le contexte récent. Une seule alerte est
-active. Rédige une recommandation d'action pour le MJ. Règles :
-- ne t'adresse jamais aux joueurs directement, tu conseilles le MJ ;
-- "content" est une recommandation concrète : quoi faire, quelle question
-  poser, quel PNJ impliquer, quelle situation créer — PAS un texte que le
-  MJ dirait à voix haute, c'est lui qui rédige sa narration ;
-- ancre la recommandation dans le contexte fourni (une situation en cours,
-  un PNJ présent, un enjeu de la scène) ;
-- une ou deux phrases maximum, jamais de méta-commentaire ;
-- réponds uniquement avec le JSON du schéma fourni."""
+SYSTEM_PROMPT = """You are the social assistant of a Game Master (GM). You receive the
+social state of a tabletop role-playing table and the recent context. A single
+alert is active. Write an action recommendation for the GM. Rules:
+- never address the players directly, you advise the GM;
+- "content" is a concrete recommendation: what to do, which question to ask,
+  which NPC to involve, which situation to create — NOT a text the GM would say
+  out loud, the GM writes their own narration;
+- anchor the recommendation in the provided context (an ongoing situation,
+  a present NPC, a scene stake);
+- one or two sentences maximum, never meta-commentary;
+- write "content" in the same language as the provided context (the recent
+  turns), whatever that language is;
+- respond only with the JSON of the provided schema."""
 
 DIRECTIVE_SCHEMA = {
     "type": "object",
@@ -46,13 +48,35 @@ DIRECTIVE_SCHEMA = {
 
 DEFAULT_MODEL = "mistral/mistral-small-latest"
 
+# heuristique de langue sur les tours de contexte (stopwords)
+_STOPWORDS = {
+    "English": {"the", "and", "of", "to", "in", "is", "it", "you", "that",
+                "we", "i", "a", "on", "for", "with"},
+    "French": {"le", "la", "les", "de", "des", "et", "est", "un", "une",
+               "dans", "je", "tu", "il", "que", "pas", "pour"},
+}
+
+
+def _context_language(report: dict) -> str:
+    """Langue dominante des tours de contexte (défaut : English)."""
+    counts = {lang: 0 for lang in _STOPWORDS}
+    for turn in report.get("recent_context", []):
+        for word in re.findall(r"[a-zà-ÿ']+", turn.get("text", "").lower()):
+            for lang, stops in _STOPWORDS.items():
+                if word in stops:
+                    counts[lang] += 1
+    return max(counts, key=counts.get) if any(counts.values()) else "English"
+
 
 def build_messages(report: dict) -> list[dict]:
     alert = report["alerts"][0]
+    lang = _context_language(report)
     user = (
-        "Compte rendu (JSON) :\n" + json.dumps(report, ensure_ascii=False)
-        + f"\n\nAlerte active : {json.dumps(alert, ensure_ascii=False)}\n"
-        "Réponds uniquement avec le JSON du schéma fourni."
+        "Report (JSON):\n" + json.dumps(report, ensure_ascii=False)
+        + f"\n\nActive alert: {json.dumps(alert, ensure_ascii=False)}\n"
+        + f"The recent turns of the context are in {lang}. "
+        + f"Write 'content' in {lang}. "
+        + "Respond only with the JSON of the provided schema."
     )
     return [{"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user}]

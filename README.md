@@ -3,7 +3,7 @@
 Spec d'architecture : `archi.md`. Données : `data/cr_turns.csv` (342 épisodes Critical Role, ~1,05 M tours, 3 campagnes).
 
 - [lien rapport](https://www.overleaf.com/project/6b2828b65f850f8dff669aa9)
-- [lien video de demo]()
+- [lien video de demo](https://www.youtube.com/watch?v=oHHfLEd44PA)
 
 ## Mise en route
 

@@ -16,10 +16,16 @@ def consume(queue: DirectiveQueue, tick: int) -> list[dict]:
 
 
 def format_directive(item: dict) -> str:
-    """Affichage lisible pour le panneau du MJ."""
-    directive = item["directive"]
+    """Affichage détaillé pour le panneau du MJ : urgence, type, cible,
+    ticks d'émission/lecture, délai, signal déclencheur et score, puis la
+    recommandation d'action."""
+    d = item["directive"]
+    reason = d.get("reason", {})
     return (
-        f"[tick {item['read_at']}] {directive['urgency'].upper():<6} "
-        f"{directive['type']} -> {directive['target']} (délai {item['delay']})\n"
-        f"    {directive['content']}"
+        f"[{d['urgency'].upper():<6}] {d['type']} -> {d['target']}\n"
+        f"    émis au tick {item['tick']}, lu au tick {item['read_at']} "
+        f"(délai {item['delay']} tours)\n"
+        f"    signal : {reason.get('signal', '?')} "
+        f"(score {reason.get('score', '?')})\n"
+        f"    recommandation : {d['content']}"
     )

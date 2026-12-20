@@ -159,6 +159,8 @@ Sortie contrainte par schéma JSON (mode `json_schema` de l'API Mistral) :
 
 Le fallback templates génère le même schéma sans réseau ("SAM est silencieux depuis 47 tours ; une situation le mettant face à un choix serait opportune"). Il sert aux tests automatisés, au débit d'API nul, et de comparateur dans l'évaluation (LLM vs gabarits : une ablation gratuite sur le contenu).
 
+> **Implémentation (cc3/intervention/llm.py)** : litellm seul backend, tout modèle via `model`. Le prompt système précise que `content` est une **recommandation d'action pour le MJ** (quoi faire, quelle question poser, quel PNJ impliquer) ancrée dans le contexte — pas un texte de narration à lire tel quel : le MJ reste l'auteur de sa narration.
+
 > **Implémentation (cc3/intervention/)** : `base.make_directive(alert, content)` construit la directive (`disengagement`/`domination` → `shift_spotlight`, `relance` → `inject_pacing`) ; `templates.directive_from_report(report)` remplit une phrase à trous par type d'alerte. `llm.py` à faire, avec la même sortie.
 
 ### 2.7 File et consommateurs

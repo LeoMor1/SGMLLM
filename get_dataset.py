@@ -4,8 +4,6 @@ import pandas as pd
 df = pd.read_parquet("hf://datasets/chargoddard/cr-transcripts/data/train-00000-of-00001.parquet")
 
 turn_re = re.compile(r"\*\*([A-Z][A-Z'’\- ]*)\*\*:\s*(.*)")
-
-turn_re = re.compile(r"\*\*([A-Z][A-Z'’\- ]*)\*\*:\s*(.*)")
 rows = []
 for _, ep in df.iterrows():
     m = re.match(r"# Critical Role Campaign (\d) Episode (\d+(?:\.\d+)?)", ep["text"])

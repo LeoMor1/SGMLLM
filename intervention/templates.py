@@ -1,7 +1,5 @@
-"""Fallback hors-ligne : phrases à trous, sans appel réseau (archi 2.6).
-
-Sert aux tests, de secours si l'API échoue, et de comparaison avec le LLM.
-"""
+"""Fallback hors-ligne (archi 2.6) : phrases à trous, pour les tests,
+le secours si l'API tombe, et l'ablation vs LLM."""
 
 from intervention.base import make_directive
 
@@ -16,7 +14,6 @@ TEMPLATES = {
 
 
 def directive_from_report(report: dict) -> dict:
-    """Directive pour la première alerte du compte rendu."""
     alert = report["alerts"][0]
     player = next(p for p in report["players"] if p["id"] == alert["target"])
 

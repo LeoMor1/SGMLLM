@@ -1,9 +1,5 @@
-"""Compte rendu JSON structuré — README cc3, partie 2.5.
-
-Émis seulement sur alerte (la politique décide, cf. policy.py). C'est
-l'interface entre la couche perception et la couche action : un état,
-pas de la prose. `recent_context` = les 10-15 derniers tours, pour
-ancrer l'intervention du LLM dans la scène.
+"""Compte rendu JSON (archi 2.5), émis seulement sur alerte.
+`recent_context` = les derniers tours, pour ancrer la recommandation du LLM.
 """
 
 from __future__ import annotations
@@ -12,7 +8,7 @@ import json
 
 import pandas as pd
 
-N_CONTEXT_TURNS = 12 
+N_CONTEXT_TURNS = 12
 
 PLAYER_FIELDS = ["talk_share", "silence", "last_solicited_by_gm", "pp_interaction",
                  "emotion_trend", "disengagement", "domination", "relance"]
@@ -20,7 +16,6 @@ PLAYER_FIELDS = ["talk_share", "silence", "last_solicited_by_gm", "pp_interactio
 
 def build_report(tick: int, table: dict, players: list[dict], alerts: list[dict],
                  recent_context: list[dict], window: int) -> dict:
-    """Compose le compte rendu JSON (schéma de la partie 2.5)."""
     return {
         "tick": int(tick),
         "window": int(window),
@@ -33,8 +28,7 @@ def build_report(tick: int, table: dict, players: list[dict], alerts: list[dict]
 
 def report_for_tick(sig_df: pd.DataFrame, tick: int, alerts: list[dict],
                     context_events: list[dict]) -> dict:
-    """Compte rendu pour un tick, à partir du DataFrame signaux+scorés
-    (sortie de diagnostic.diagnose sur signals.run_episode)."""
+    """Compte rendu d'un tick depuis le DataFrame scoré (diagnose(run_episode(...)))."""
     rows = sig_df[sig_df["turn_index"] == tick]
     if rows.empty:
         raise ValueError(f"pas de signaux au tick {tick}")
@@ -66,7 +60,6 @@ if __name__ == "__main__":
     ep = df[(df["campaign"] == 2) & (df["ep_num"] == "65")]
     sig = diagnose(run_episode(ep, window=75))
 
-    # Demo : premier compte rendu émis par la politique.
     first = run_policy(sig, make_policy())[0]
     context = list(iter_events(ep[ep["turn_index"] <= first["tick"]]))
     print(to_json(report_for_tick(sig, first["tick"], first["alerts"], context)))

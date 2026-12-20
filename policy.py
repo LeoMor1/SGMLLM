@@ -2,13 +2,8 @@ class Policy:
     def __init__(self, threshold: float = 0.75, cooldown: int = 75,
                  global_cooldown: int = 0, warmup: int = 0,
                  thresholds: dict[str, float] | None = None) -> None:
-        """
-        threshold       : seuil par défaut, pour tous les types d'alerte
-        thresholds      : seuils propres à certains types, ex. {"domination": 0.9}
-        cooldown        : tours minimum entre deux directives pour un même joueur
-        global_cooldown : tours minimum entre deux directives pour toute la table
-        warmup          : pas d'alerte avant ce tick (fenêtre pas encore remplie)
-        """
+        """threshold par défaut, thresholds par type, cooldown par joueur,
+        global_cooldown par table, warmup = ticks sans alerte au début."""
         thresholds = thresholds or {}
         if not all(0 <= t <= 1 for t in [threshold, *thresholds.values()]):
             raise ValueError("les seuils doivent être compris entre 0 et 1")
@@ -25,7 +20,6 @@ class Policy:
         self.persistence: dict[tuple[str, str], int] = {}
 
     def reset(self) -> None:
-        """Réinitialise l'état avant de commencer un nouvel épisode."""
         self.last_directive.clear()
         self.last_global = None
         self.persistence.clear()
@@ -58,7 +52,7 @@ class Policy:
                         (score, player, alert_type, self.persistence[key])
                     )
 
-        # On oublie les scores non presents dans la verification
+        # on oublie les compteurs des scores absents ce tick
         for key in list(self.persistence):
             if key not in active_scores:
                 del self.persistence[key]
@@ -96,7 +90,7 @@ SCORE_TYPES = ["disengagement", "domination", "relance"]
 
 
 def scores_from_rows(rows) -> dict[str, dict[str, float]]:
-    """Lignes d'un tick (sortie de diagnose) -> {joueur: {type: score}}."""
+    """Lignes d'un tick -> {joueur: {type: score}}."""
     return {
         row["player"]: {t: float(row[t]) for t in SCORE_TYPES}
         for row in rows.to_dict("records")
@@ -104,7 +98,7 @@ def scores_from_rows(rows) -> dict[str, dict[str, float]]:
 
 
 def run_policy(sig_df, policy: Policy) -> list[dict]:
-    """Rejoue la politique tick par tick sur un épisode scoré."""
+    """Rejoue la politique tick par tick."""
     policy.reset()
     results = []
 

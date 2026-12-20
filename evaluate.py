@@ -1,18 +1,7 @@
-"""Évaluateur replay (archi 2.8).
-
-À partir du journal de replay.py (data/replay_log.csv, une ligne par
-directive) :
-- stats descriptives : volumes par signal/urgence/type/cible, délai
-  émission -> lecture par le MJ, directives jamais lues ;
-- équilibre du temps de parole : talk_share de la cible dans la fenêtre de
-  l'alerte, comparé à sa moyenne sur l'épisode (avec/sans alerte) ;
-- si un CSV de fenêtres annotées est fourni (colonnes : campaign, ep_num,
-  start_tick, end_tick, signal) : précision / rappel par classe et délai
-  de détection (alerte = tick dans la fenêtre annotée).
-
-Usage :
-    python evaluate.py --log data/replay_log.csv [--annotations data/annotations.csv]
-                       [--csv data/cr_turns.csv] [--limit 10] [--out data/eval_report.json]
+"""Évaluateur replay (archi 2.8), depuis le journal de replay.py :
+stats des directives, équilibre du temps de parole (talk_share de la cible
+dans la fenêtre d'alerte vs sa moyenne d'épisode), et précision/rappel/délai
+si un CSV de fenêtres annotées est fourni (campaign,ep_num,start_tick,end_tick,signal).
 """
 
 from __future__ import annotations
@@ -30,7 +19,7 @@ def load_log(path: str) -> pd.DataFrame:
 
 
 def directive_stats(log: pd.DataFrame) -> dict:
-    """Stats descriptives du journal de directives."""
+    """Stats du journal de directives."""
     read = log[log["read_at"].notna()]
     return {
         "n_directives": int(len(log)),
@@ -51,8 +40,7 @@ def directive_stats(log: pd.DataFrame) -> dict:
 
 def talk_share_balance(df: pd.DataFrame, log: pd.DataFrame, window: int = 75,
                        limit: int | None = None, players: list[str] | None = None) -> pd.DataFrame:
-    """Pour chaque directive : talk_share de la cible dans la fenêtre de
-    l'alerte vs sa moyenne sur l'épisode (ratio > 1 = sur-représenté)."""
+    """talk_share de la cible dans la fenêtre d'alerte vs sa moyenne d'épisode."""
     rows = []
     log = log.assign(ep_num=log["ep_num"].astype(str))
     df = df.assign(ep_num=df["ep_num"].astype(str))
@@ -81,11 +69,8 @@ def talk_share_balance(df: pd.DataFrame, log: pd.DataFrame, window: int = 75,
 
 
 def precision_recall(log: pd.DataFrame, annotations: pd.DataFrame) -> dict:
-    """Précision/rappel/délai par classe de signal contre les fenêtres annotées.
-
-    Une alerte est un TP si son tick tombe dans une fenêtre annotée de même
-    épisode et même signal ; délai de détection = tick - start_tick.
-    """
+    """TP si l'alerte tombe dans une fenêtre annotée de même épisode/signal ;
+    délai de détection = tick - start_tick."""
     out: dict[str, dict] = {}
     log = log.assign(ep_num=log["ep_num"].astype(str))
     annotations = annotations.assign(ep_num=annotations["ep_num"].astype(str))

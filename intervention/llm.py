@@ -1,15 +1,8 @@
-"""LLM d'intervention (archi 2.6) : traduit le compte rendu en directive.
+"""LLM d'intervention (archi 2.6), même interface que templates.directive_from_report.
 
-Même interface que intervention.templates.directive_from_report :
-`directive_from_report(report, ...)` -> directive au schéma JSON de l'archi.
-
-Un seul backend : **litellm** (`uv add litellm`), qui couvre tous les
-fournisseurs du marché via le paramètre `model`, ex. :
-"mistral/mistral-small-latest" (défaut), "openai/gpt-4o-mini",
-"anthropic/claude-sonnet-4-5", "gemini/gemini-2.0-flash", etc.
-La clé API se lit dans la variable d'environnement du fournisseur
-(MISTRAL_API_KEY, ...) ou via `api_key`. Le fichier `.env` est chargé
-automatiquement (python-dotenv).
+Backend unique : litellm, tout fournisseur via `model`
+(défaut "mistral/mistral-small-latest"). Clé API en variable d'env
+ou dans .env (chargé ci-dessous).
 """
 
 from __future__ import annotations
@@ -22,7 +15,7 @@ from dotenv import load_dotenv
 
 from intervention.base import make_directive
 
-# Charge .env (dossier courant ou parents) : MISTRAL_API_KEY, OPENAI_API_KEY...
+# .env : MISTRAL_API_KEY, OPENAI_API_KEY, ...
 load_dotenv()
 
 SYSTEM_PROMPT = """Tu es l'assistant social d'un Maître de Jeu. Tu reçois l'état social
@@ -55,7 +48,6 @@ DEFAULT_MODEL = "mistral/mistral-small-latest"
 
 
 def build_messages(report: dict) -> list[dict]:
-    """Messages envoyés au LLM : prompt système + compte rendu + alerte."""
     alert = report["alerts"][0]
     user = (
         "Compte rendu (JSON) :\n" + json.dumps(report, ensure_ascii=False)
@@ -68,7 +60,6 @@ def build_messages(report: dict) -> list[dict]:
 
 def _complete(messages: list[dict], model: str, api_key: str | None,
               timeout: float) -> str:
-    """Appel litellm : n'importe quel fournisseur via `model`."""
     if not importlib.util.find_spec("litellm"):
         raise RuntimeError("litellm n'est pas installé : `uv add litellm`.")
     import litellm
@@ -77,7 +68,7 @@ def _complete(messages: list[dict], model: str, api_key: str | None,
               "temperature": 0.2, "max_tokens": 300, "timeout": timeout}
     if api_key:
         kwargs["api_key"] = api_key
-    try:  # json_schema natif quand le fournisseur le supporte
+    try:  # json_schema si le fournisseur le supporte, sinon json_object
         resp = litellm.completion(
             response_format={"type": "json_schema",
                              "json_schema": {"name": "directive", "schema": DIRECTIVE_SCHEMA}},
@@ -88,7 +79,7 @@ def _complete(messages: list[dict], model: str, api_key: str | None,
 
 
 def _extract_json(raw: str) -> dict:
-    """json.loads sur le premier bloc {...} trouvé (tolère les balises ```)."""
+    """Premier bloc {...} de la réponse (tolère les balises ```)."""
     raw = re.sub(r"```(?:json)?", "", raw).strip()
     m = re.search(r"\{.*\}", raw, re.DOTALL)
     if not m:
@@ -97,11 +88,7 @@ def _extract_json(raw: str) -> dict:
 
 
 def parse_directive(raw: str, alert: dict) -> dict:
-    """Valide la sortie LLM et la remet au schéma de base.make_directive.
-
-    Le contenu vient du LLM ; type/cible/urgence sont calés sur l'alerte
-    (le contrat de base.py), l'urgence pouvant venir du LLM si valide.
-    """
+    """Valide la sortie LLM, calée sur l'alerte (schéma de base.make_directive)."""
     data = _extract_json(raw)
     content = data.get("content")
     if not isinstance(content, str) or not content.strip():
@@ -116,11 +103,7 @@ def parse_directive(raw: str, alert: dict) -> dict:
 
 def directive_from_report(report: dict, model: str = DEFAULT_MODEL,
                           api_key: str | None = None, timeout: float = 30.0) -> dict:
-    """Directive LLM pour la première alerte du compte rendu.
-
-    model : n'importe quel modèle litellm, ex. "mistral/mistral-small-latest"
-            (défaut), "openai/gpt-4o-mini", "anthropic/claude-sonnet-4-5"...
-    """
+    """Directive LLM pour la première alerte du compte rendu."""
     alert = report["alerts"][0]
     raw = _complete(build_messages(report), model, api_key, timeout)
     return parse_directive(raw, alert)

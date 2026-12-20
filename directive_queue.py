@@ -13,7 +13,6 @@ class DirectiveQueue:
         self.items.append(directive)
 
     def pop(self) -> dict | None:
-        """Plus ancienne directive, ou None si la file est vide."""
         return self.items.pop(0) if self.items else None
 
     def pop_all(self) -> list[dict]:
